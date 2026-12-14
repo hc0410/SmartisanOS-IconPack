@@ -123,6 +123,7 @@ fun SmartisanIconsApp(
     }
     var page by remember { mutableStateOf(startPage) }
     var query by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
     val requestable = rememberRequestableApps()
     val selectedApps = remember { mutableStateListOf<String>() }
 
@@ -284,7 +285,6 @@ fun SmartisanIconsApp(
         ) {
             WallpaperGallery(
                 onOpen = { openedWallpaper = it },
-                hidden = openedWallpaper != null,
             )
         }
         AnimatedVisibility(
@@ -297,6 +297,7 @@ fun SmartisanIconsApp(
                 query = query,
                 apps = requestable,
                 selected = selectedApps,
+                searchExpanded = searchExpanded,
             )
         }
         AnimatedVisibility(
@@ -309,6 +310,8 @@ fun SmartisanIconsApp(
                 backdrop = backdrop,
                 query = query,
                 onQueryChange = { query = it },
+                expanded = searchExpanded,
+                onExpandedChange = { searchExpanded = it },
             )
         }
         GlassTabs(
@@ -317,6 +320,7 @@ fun SmartisanIconsApp(
             badge = hasNewVersion,
             onSelected = {
                 query = ""
+                searchExpanded = false
                 openedWallpaper = null
                 page = it
             },

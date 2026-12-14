@@ -22,10 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,14 +42,15 @@ fun SearchBar(
     backdrop: Backdrop,
     query: String,
     onQueryChange: (String) -> Unit,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalAppColors.current
     val focusManager = LocalFocusManager.current
-    var expanded by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     BackHandler(enabled = expanded) {
-        expanded = false
+        onExpandedChange(false)
         focusManager.clearFocus()
     }
     LaunchedEffect(expanded) {
@@ -77,7 +75,7 @@ fun SearchBar(
                 backdrop = backdrop,
                 modifier = Modifier.size(46.dp),
                 cornerRadius = 23.dp,
-                onClick = { expanded = true },
+                onClick = { onExpandedChange(true) },
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     SearchGlyph(
@@ -140,7 +138,7 @@ fun SearchBar(
                                 indication = null,
                             ) {
                                 if (query.isEmpty()) {
-                                    expanded = false
+                                    onExpandedChange(false)
                                     focusManager.clearFocus()
                                 } else {
                                     onQueryChange("")

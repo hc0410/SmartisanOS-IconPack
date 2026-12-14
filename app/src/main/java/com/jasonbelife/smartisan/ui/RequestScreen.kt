@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -21,12 +23,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -80,6 +85,27 @@ private val adaptedPackages: Set<String> by lazy {
     IconIndex.packages.asSequence().flatMap { it.split(' ').asSequence() }.toSet()
 }
 
+// Themed drawable for a launcher entry: an exact component match wins, otherwise the
+// first icon registered for that package, so a renamed activity still shows its art.
+private val componentIcons: Map<String, Int> by lazy {
+    val map = HashMap<String, Int>(4096)
+    IconIndex.components.forEachIndexed { i, block ->
+        for (line in block.split('\n')) if (line.isNotEmpty()) map.putIfAbsent(line, IconIndex.icons[i])
+    }
+    map
+}
+
+private val packageIcons: Map<String, Int> by lazy {
+    val map = HashMap<String, Int>(2048)
+    IconIndex.packages.forEachIndexed { i, block ->
+        for (pkg in block.split(' ')) if (pkg.isNotEmpty()) map.putIfAbsent(pkg, IconIndex.icons[i])
+    }
+    map
+}
+
+private fun themedIcon(app: RequestableApp): Int =
+    componentIcons["${app.packageName}/${app.activityName}"] ?: packageIcons[app.packageName] ?: 0
+
 @Composable
 fun rememberRequestableApps(): List<RequestableApp> {
     val context = LocalContext.current
@@ -112,11 +138,19 @@ fun RequestScreen(
     query: String,
     apps: List<RequestableApp>,
     selected: SnapshotStateList<String>,
+    searchExpanded: Boolean,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val colors = LocalAppColors.current
     val keyword = query.trim()
+    // The collapsed circle only overlaps the right edge, but the expanded capsule spans
+    // the full width, so the header has to slide in below it.
+    val listTop by animateDpAsState(
+        if (searchExpanded) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp else 84.dp,
+        tween(if (searchExpanded) 260 else 200),
+        label = "requestListTop",
+    )
     var onlyMissing by remember { mutableStateOf(false) }
     val missingCount = remember(apps) { apps.count { it.packageName !in adaptedPackages } }
     val shown = remember(keyword, apps, onlyMissing) {
@@ -135,7 +169,7 @@ fun RequestScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 84.dp, end = 16.dp, bottom = 168.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = listTop, end = 16.dp, bottom = 168.dp),
         ) {
             item {
                 Column(Modifier.padding(horizontal = 8.dp)) {
@@ -233,6 +267,7 @@ private fun RequestRow(
     onLongClick: () -> Unit,
 ) {
     val colors = LocalAppColors.current
+    val themed = if (adapted) remember(app.key) { themedIcon(app) } else 0
     Row(
         Modifier
             .fillMaxWidth()
@@ -247,13 +282,21 @@ private fun RequestRow(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            bitmap = app.icon,
-            contentDescription = null,
-            modifier = Modifier
-                .size(44.dp)
-                .graphicsLayer { alpha = if (adapted) 0.45f else 1f },
-        )
+        if (themed != 0) {
+            Image(
+                painter = painterResource(themed),
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+            )
+        } else {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .graphicsLayer { alpha = if (adapted) 0.45f else 1f },
+            )
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Label(

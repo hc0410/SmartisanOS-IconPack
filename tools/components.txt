@@ -600,7 +600,7 @@ com.tencent.androidqqmail	com.tencent.qqmail.launcher.desktop.LauncherActivity	i
 com.tencent.androidqqmail	com.tencent.qqmail.LaucherActivity	icona5f5cd91
 com.tencent.androidqqmail	com.tencent.qqmail.launcher.desktop.LaucherActivity	icona5f5cd91
 com.tencent.androidqqmail	com.tencent.qqmail.LauncherActivity	icona5f5cd91
-com.apple.android.music	com.apple.android.music.onboarding.activities.SplashActivity	icon1c8dd1d4
+com.apple.android.music	com.apple.android.music.common.MainActivity	icon1c8dd1d4
 com.tencent.tmgp.sgame	com.tencent.tmgp.sgame.SGameActivity	icon22a82b67
 com.tencent.gamehelper.smoba	com.tencent.gamehelper.ui.main.WelcomeActivity	icone1054074
 com.tencent.gamehelper.smoba	com.tencent.gamehelper.ui.main.SplashActivity	icone1054074
@@ -2947,3 +2947,4 @@ com.jasonbelife.smartisan	com.jasonbelife.smartisan.MainActivity	iconbb541585
 com.oplus.phonemanagerlite	com.oplus.phonemanagerlite.MainActivity	iconb903b5ae
 com.coloros.digitalwellbeing	com.coloros.minorsmode.ui.LauncherActivity	iconbf753323
 com.oplus.aipaper	com.oplus.aipaper.feature.home.activity.AINoteHomeActivity	iconf38c6d18
+com.tick.service	com.heytap.stock.home.splash.SplashActivity	icon8879ef25
