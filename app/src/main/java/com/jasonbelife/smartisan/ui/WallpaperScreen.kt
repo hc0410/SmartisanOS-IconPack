@@ -1,7 +1,9 @@
 package com.jasonbelife.smartisan.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,14 +13,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +43,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +56,43 @@ private val Wallpapers = listOf(
     Wallpaper("wall_sea.jpg", "翡翠海"),
     Wallpaper("wall_blue.jpg", "静谧蓝"),
     Wallpaper("wall_santorini.jpg", "圣托里尼"),
+    Wallpaper("wall_01.jpg", "壁纸 1"),
+    Wallpaper("wall_02.jpg", "壁纸 2"),
+    Wallpaper("wall_03.jpg", "壁纸 3"),
+    Wallpaper("wall_04.jpg", "壁纸 4"),
+    Wallpaper("wall_05.jpg", "壁纸 5"),
+    Wallpaper("wall_06.jpg", "壁纸 6"),
+    Wallpaper("wall_07.jpg", "壁纸 7"),
+    Wallpaper("wall_08.jpg", "壁纸 8"),
+    Wallpaper("wall_09.jpg", "壁纸 9"),
+    Wallpaper("wall_10.jpg", "壁纸 10"),
+    Wallpaper("wall_11.jpg", "壁纸 11"),
+    Wallpaper("wall_12.jpg", "壁纸 12"),
+    Wallpaper("wall_13.jpg", "壁纸 13"),
+    Wallpaper("wall_14.jpg", "壁纸 14"),
+    Wallpaper("wall_15.jpg", "壁纸 15"),
+    Wallpaper("wall_16.jpg", "壁纸 16"),
+    Wallpaper("wall_17.jpg", "壁纸 17"),
+    Wallpaper("wall_18.jpg", "壁纸 18"),
+    Wallpaper("wall_19.jpg", "壁纸 19"),
+    Wallpaper("wall_20.jpg", "壁纸 20"),
+    Wallpaper("wall_21.jpg", "壁纸 21"),
+    Wallpaper("wall_22.jpg", "壁纸 22"),
+    Wallpaper("wall_23.jpg", "壁纸 23"),
+    Wallpaper("wall_24.jpg", "壁纸 24"),
+    Wallpaper("wall_25.jpg", "壁纸 25"),
+    Wallpaper("wall_26.jpg", "壁纸 26"),
+    Wallpaper("wall_27.jpg", "壁纸 27"),
+    Wallpaper("wall_28.jpg", "壁纸 28"),
+    Wallpaper("wall_29.jpg", "壁纸 29"),
+    Wallpaper("wall_30.jpg", "壁纸 30"),
+    Wallpaper("wall_31.jpg", "壁纸 31"),
+    Wallpaper("wall_32.jpg", "壁纸 32"),
+    Wallpaper("wall_33.jpg", "壁纸 33"),
+    Wallpaper("wall_34.jpg", "壁纸 34"),
+    Wallpaper("wall_35.jpg", "壁纸 35"),
+    Wallpaper("wall_36.jpg", "壁纸 36"),
+    Wallpaper("wall_37.jpg", "壁纸 37"),
 )
 
 @Composable
@@ -61,7 +103,7 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
     var meterTaps by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val gap = 10.dp
-    val captionSpace = 30.dp
+    val hintSpace = 44.dp
 
     BoxWithConstraints(
         Modifier
@@ -71,34 +113,32 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 78.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
-        // The four tiles take every pixel between the status bar and the tab bar, so they are
-        // as large as the screen allows; the photos crop to fit instead of letterboxing.
+        // Two tiles per row. The cell ratio comes from the visible height so the first screen
+        // shows a 2x2 block; the rest of the collection is reached by scrolling.
         val cardW = (maxWidth - gap) / 2
-        val cardH = (maxHeight - captionSpace - gap) / 2
+        val cardH = (maxHeight - hintSpace - gap) / 2
+        val ratio = cardW / cardH
         val decodeWidth = with(density) { cardW.toPx() }.toInt()
-        val bitmaps by produceState<List<ImageBitmap?>>(Wallpapers.map { null }, decodeWidth) {
-            value = withContext(Dispatchers.IO) {
-                Wallpapers.map { decodeWallpaper(context, it.asset, decodeWidth) }
-            }
-        }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                for (row in 0..1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        for (col in 0..1) {
-                            val index = row * 2 + col
-                            WallpaperCard(
-                                index = index,
-                                bitmap = bitmaps.getOrNull(index),
-                                name = Wallpapers[index].name,
-                                width = cardW,
-                                height = cardH,
-                                placeholder = colors.text.copy(alpha = 0.06f),
-                                onOpen = onOpen,
-                            )
-                        }
-                    }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                itemsIndexed(Wallpapers) { index, item ->
+                    WallpaperCard(
+                        index = index,
+                        asset = item.asset,
+                        name = item.name,
+                        ratio = ratio,
+                        decodeWidth = decodeWidth,
+                        placeholder = colors.text.copy(alpha = 0.06f),
+                        onOpen = onOpen,
+                    )
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -120,7 +160,7 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
                 },
             ) {
                 Label(
-                    "点击查看大图",
+                    "滑动浏览 · 点击查看大图",
                     color = colors.text.copy(alpha = 0.4f),
                     size = 12.sp,
                 )
@@ -135,16 +175,17 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
 @Composable
 private fun WallpaperCard(
     index: Int,
-    bitmap: ImageBitmap?,
+    asset: String,
     name: String,
-    width: Dp,
-    height: Dp,
+    ratio: Float,
+    decodeWidth: Int,
     placeholder: Color,
     onOpen: (Int) -> Unit,
 ) {
+    val bitmap = rememberWallpaper(asset, decodeWidth)
     Box(
         Modifier
-            .size(width, height)
+            .aspectRatio(ratio)
             .clip(RoundedCornerShape(18.dp))
             .background(placeholder)
             .clickable(
@@ -162,6 +203,25 @@ private fun WallpaperCard(
             )
         }
     }
+}
+
+// Tiles are decoded lazily as they scroll into view and kept in a small bitmap cache, so a
+// long list never holds every wallpaper in memory at once.
+private val WallpaperCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+}
+
+@Composable
+private fun rememberWallpaper(asset: String, reqWidth: Int): ImageBitmap? {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(null, asset, reqWidth) {
+        value = withContext(Dispatchers.IO) {
+            val key = "$asset@$reqWidth"
+            WallpaperCache.get(key) ?: decodeWallpaperBitmap(context, asset, reqWidth)
+                ?.also { WallpaperCache.put(key, it) }
+        }
+    }
+    return bitmap?.asImageBitmap()
 }
 
 @Composable
@@ -210,11 +270,8 @@ private fun FrameMeter(modifier: Modifier = Modifier) {
 
 @Composable
 fun WallpaperPreview(index: Int, onDismiss: () -> Unit) {
-    val context = LocalContext.current
     val wallpaper = Wallpapers[index]
-    val bitmap by produceState<ImageBitmap?>(null, index) {
-        value = withContext(Dispatchers.IO) { decodeWallpaper(context, wallpaper.asset, 1440) }
-    }
+    val bitmap = rememberWallpaper(wallpaper.asset, 1440)
 
     Box(
         Modifier
@@ -238,7 +295,7 @@ fun WallpaperPreview(index: Int, onDismiss: () -> Unit) {
     }
 }
 
-private fun decodeWallpaper(context: Context, asset: String, reqWidth: Int): ImageBitmap? {
+private fun decodeWallpaperBitmap(context: Context, asset: String, reqWidth: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     runCatching {
         context.assets.open("wallpapers/$asset").use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -248,7 +305,7 @@ private fun decodeWallpaper(context: Context, asset: String, reqWidth: Int): Ima
     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
     return runCatching {
         context.assets.open("wallpapers/$asset").use { stream ->
-            BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+            BitmapFactory.decodeStream(stream, null, opts)
         }
     }.getOrNull()
 }
