@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smartisan IconPack</string>
+    <string name="shortcut_check_update">检查更新</string>
+    <string name="shortcut_wallpaper">壁纸</string>
+</resources>

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Builds the icon pack from the reference mapping: res/drawable-xxhdpi + appfilter + index.
+
+tools/components.txt lists every launcher component of the reference pack as
+"package<TAB>activity<TAB>icon" and tools/ref_icons holds the reference image of each icon;
+tools/names.txt gives each icon's display name as "icon<TAB>name".
+A PNG named "<package>.png" in SRC replaces the reference image of that package's icon,
+but only when the package has a single icon; otherwise it is skipped and reported.
+"""
+import filecmp
+import os, re, shutil, struct, subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+SRC = os.path.expanduser('~/Downloads/Smartisan OS_icons_19_1')
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.join(HERE, '..', 'app', 'src', 'main')
+DST = os.path.join(APP, 'res', 'drawable-xxhdpi')
+REF = os.path.join(HERE, 'ref_icons')
+MAX = 240
+HEADER = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n\n'
+# Same unthemed-icon treatment as the reference pack: black back, circle mask, white ring on top.
+MASK = ('    <scale factor="1.0" />\n\n'
+        '    <iconback img1="iconback1" />\n\n'
+        '    <iconmask img1="iconmask1" />\n\n'
+        '    <iconupon img1="iconupon1" />\n\n')
+
+def png_size(path):
+    with open(path, 'rb') as f:
+        h = f.read(24)
+    return struct.unpack('>II', h[16:24])
+
+def export(src, dst):
+    w, h = png_size(src)
+    if max(w, h) > MAX:
+        subprocess.run(['sips', '-Z', str(MAX), src, '--out', dst], check=True, capture_output=True)
+    else:
+        shutil.copyfile(src, dst)
+
+def main():
+    components = []
+    with open(os.path.join(HERE, 'components.txt'), encoding='utf-8') as f:
+        for line in f:
+            pkg, activity, icon = line.rstrip('\n').split('\t')
+            components.append((pkg, activity, icon))
+    icons = sorted({icon for _, _, icon in components})
+    package_icons = {}
+    for pkg, _, icon in components:
+        package_icons.setdefault(pkg, set()).add(icon)
+
+    os.makedirs(DST, exist_ok=True)
+    overrides = {}
+    for n in sorted(os.listdir(SRC) if os.path.isdir(SRC) else []):
+        pkg = n[:-4]
+        if not n.endswith('.png') or not re.fullmatch(r'[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+', pkg):
+            print('skip (not a package name):', n)
+            continue
+        if pkg not in package_icons:
+            print('skip (not in the reference list):', n)
+            continue
+        src = os.path.join(SRC, n)
+        same = [icon for icon in package_icons[pkg] if filecmp.cmp(src, os.path.join(REF, icon + '.png'), shallow=False)]
+        if same:
+            continue
+        if len(package_icons[pkg]) > 1:
+            print(f'skip ({pkg} has {len(package_icons[pkg])} different icons in the reference; '
+                  'replace tools/ref_icons/<icon>.png instead):', n)
+            continue
+        overrides[next(iter(package_icons[pkg]))] = src
+
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda icon: export(overrides.get(icon, os.path.join(REF, icon + '.png')),
+                                        os.path.join(DST, icon + '.png')), icons))
+    for n in os.listdir(DST):
+        if n.endswith('.png') and n[:-4] not in icons:
+            os.remove(os.path.join(DST, n))
+
+    items = '\n'.join(f'    <item component="ComponentInfo{{{pkg}/{activity}}}" drawable="{icon}"/>'
+                      for pkg, activity, icon in components)
+    for f in (os.path.join(APP, 'res', 'xml', 'appfilter.xml'), os.path.join(APP, 'res', 'xml', 'drawable.xml'),
+              os.path.join(APP, 'assets', 'appfilter.xml')):
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, 'w') as out:
+            out.write(f'{HEADER}{MASK if f.endswith("appfilter.xml") else ""}{items}\n</resources>\n')
+
+    owners = {icon: [] for icon in icons}
+    entries = {icon: [] for icon in icons}
+    for pkg, _, icon in components:
+        if pkg not in owners[icon]:
+            owners[icon].append(pkg)
+    for pkg, activity, icon in components:
+        entries[icon].append(f'{pkg}/{activity}')
+    names = {}
+    if os.path.exists(os.path.join(HERE, 'names.txt')):
+        with open(os.path.join(HERE, 'names.txt'), encoding='utf-8') as f:
+            for line in f:
+                icon, name = line.rstrip('\n').split('\t')
+                names[icon] = name
+    def kt(s):
+        return s.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$').replace('\n', '\\n')
+    pkgs = ', '.join('"{}"'.format(kt(' '.join(owners[icon]))) for icon in icons)
+    ids = ', '.join(f'R.drawable.{icon}' for icon in icons)
+    labels = ', '.join('"{}"'.format(kt(names.get(icon, ' '.join(owners[icon])))) for icon in icons)
+    comps = ', '.join('"{}"'.format(kt('\n'.join(entries[icon]))) for icon in icons)
+    with open(os.path.join(APP, 'java', 'com', 'jasonbelife', 'smartisan', 'data', 'IconIndex.kt'), 'w') as out:
+        out.write('// Generated by tools/import_icons.py - do not edit.\n'
+                  'package com.jasonbelife.smartisan.data\n\nimport com.jasonbelife.smartisan.R\n\n'
+                  'object IconIndex {\n'
+                  f'    val packages = arrayOf({pkgs})\n'
+                  f'    val icons = intArrayOf({ids})\n'
+                  f'    val names = arrayOf({labels})\n'
+                  f'    val components = arrayOf({comps})\n}}\n')
+    print('imported', len(icons), 'icons for', len(components), 'components; replaced from', SRC, ':',
+          sorted(os.path.basename(v) for v in overrides.values()))
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="check_update"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_update"
+        android:shortcutShortLabel="@string/shortcut_check_update">
+        <intent
+            android:action="com.jasonbelife.smartisan.action.CHECK_UPDATE"
+            android:targetPackage="com.jasonbelife.smartisan"
+            android:targetClass="com.jasonbelife.smartisan.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="wallpaper"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_wallpaper"
+        android:shortcutShortLabel="@string/shortcut_wallpaper">
+        <intent
+            android:action="com.jasonbelife.smartisan.action.WALLPAPER"
+            android:targetPackage="com.jasonbelife.smartisan"
+            android:targetClass="com.jasonbelife.smartisan.MainActivity" />
+    </shortcut>
+</shortcuts>

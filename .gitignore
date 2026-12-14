@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+
+# Regenerate with: python3 tools/import_icons.py
+app/src/main/res/drawable-xxhdpi/
+app/src/main/res/xml/appfilter.xml
+app/src/main/res/xml/drawable.xml
+app/src/main/assets/appfilter.xml
+app/src/main/java/com/jasonbelife/smartisan/data/IconIndex.kt
+
+*.apk
