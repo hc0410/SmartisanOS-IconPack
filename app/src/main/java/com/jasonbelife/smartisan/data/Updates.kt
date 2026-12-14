@@ -20,18 +20,23 @@ import java.net.HttpURLConnection
 import kotlin.coroutines.coroutineContext
 import java.net.URL
 
-// Public GitHub repository whose latest Release carries the APK as an asset.
-private const val REPO = "hc0410/SmartisanOS-IconPack"
+// Gitee is the primary source: mainland networks reach it directly, while
+// GitHub release downloads frequently stall or fail outright there.
+private const val GITEE = "https://gitee.com/jasonbelife/SmartisanOS-IconPack"
+// Mirror; also the only source carrying an asset size, which the Gitee API omits.
+private const val GITHUB_REPO = "hc0410/SmartisanOS-IconPack"
 private const val USER_AGENT = "SmartisanIconPack"
 
 // api.github.com and release downloads are frequently unreachable from
-// mainland-China networks, so every request walks a list of routes: direct
-// first, then GitHub acceleration proxies. The APK signature check by the
-// system installer is the real guarantee that a proxied download is intact.
+// mainland-China networks, so every request walks a list of routes: Gitee
+// first, then the GitHub acceleration proxies, then GitHub direct.
+// The APK signature check by the system installer is the real guarantee that a
+// proxied download is intact.
 private val API_URLS = listOf(
-    "https://api.github.com/repos/$REPO/releases/latest",
-    "https://gh-proxy.com/https://api.github.com/repos/$REPO/releases/latest",
-    "https://ghfast.top/https://api.github.com/repos/$REPO/releases/latest",
+    "https://gitee.com/api/v5/repos/jasonbelife/SmartisanOS-IconPack/releases/latest",
+    "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
+    "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
+    "https://ghfast.top/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
 )
 // Measured 2026-12-13: direct ~12KB/s, gh-proxy ~6KB/s, ghfast ~374KB/s from the
 // dev machine, and direct is often blocked outright on mainland networks, so the
@@ -60,7 +65,7 @@ suspend fun fetchLatestRelease(): ReleaseInfo? = withContext(Dispatchers.IO) {
 private fun httpGetJson(url: String): String? = runCatching {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.instanceFollowRedirects = true
-    conn.setRequestProperty("Accept", "application/vnd.github+json")
+    conn.setRequestProperty("Accept", "application/json")
     conn.setRequestProperty("User-Agent", USER_AGENT)
     conn.connectTimeout = 10_000
     conn.readTimeout = 15_000
@@ -114,7 +119,10 @@ suspend fun downloadUpdate(
     onProgress: (Float) -> Unit,
 ): File? = withContext(Dispatchers.IO) {
     val dest = File(context.cacheDir, "update.apk")
-    for (prefix in DOWNLOAD_PREFIXES) {
+    // The GitHub accelerators only understand github.com URLs; a Gitee link is
+    // already served from a domestic CDN and must be fetched as-is.
+    val prefixes = if (url.startsWith(GITEE)) listOf("") else DOWNLOAD_PREFIXES
+    for (prefix in prefixes) {
         coroutineContext.ensureActive()
         onProgress(0f)
         val ok = runCatching { downloadOnce(dest, prefix + url, onProgress) }.getOrDefault(false)
@@ -147,6 +155,9 @@ private suspend fun downloadOnce(dest: File, url: String, onProgress: (Float) ->
                     coroutineContext.ensureActive()
                     if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
                 }
+                // Gitee does not report an asset size in its release JSON, so the
+                // served Content-Length is the only completeness signal on that route.
+                if (total > 0 && done != total) return false
             }
         }
         true
