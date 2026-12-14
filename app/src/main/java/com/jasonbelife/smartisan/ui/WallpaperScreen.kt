@@ -1,13 +1,23 @@
 package com.jasonbelife.smartisan.ui
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.provider.MediaStore
 import android.util.LruCache
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +32,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -43,9 +58,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
@@ -91,8 +110,6 @@ private val Wallpapers = listOf(
     Wallpaper("wall_33.jpg", "壁纸 33"),
     Wallpaper("wall_34.jpg", "壁纸 34"),
     Wallpaper("wall_35.jpg", "壁纸 35"),
-    Wallpaper("wall_36.jpg", "壁纸 36"),
-    Wallpaper("wall_37.jpg", "壁纸 37"),
 )
 
 @Composable
@@ -205,10 +222,15 @@ private fun WallpaperCard(
     }
 }
 
-// Tiles are decoded lazily as they scroll into view and kept in a small bitmap cache, so a
-// long list never holds every wallpaper in memory at once.
-private val WallpaperCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
-    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+// Tiles are decoded lazily as they scroll into view and kept in a bitmap cache, so a long list
+// never holds every wallpaper in memory at once.
+private val WallpaperCache: LruCache<String, Bitmap> by lazy {
+    val budget = (Runtime.getRuntime().maxMemory() / 4)
+        .coerceIn(24L * 1024 * 1024, 64L * 1024 * 1024)
+        .toInt()
+    object : LruCache<String, Bitmap>(budget) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
 }
 
 @Composable
@@ -269,14 +291,121 @@ private fun FrameMeter(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun WallpaperPreview(index: Int, onDismiss: () -> Unit) {
-    val wallpaper = Wallpapers[index]
-    val bitmap = rememberWallpaper(wallpaper.asset, 1440)
+fun WallpaperPreview(backdrop: Backdrop, index: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(initialPage = index, pageCount = { Wallpapers.size })
+    var menuOpen by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val wallpaper = Wallpapers[pager.currentPage]
 
+    BackHandler(enabled = menuOpen) { menuOpen = false }
+
+    val startSave: (String, String) -> Unit = { asset, name ->
+        saving = true
+        scope.launch {
+            val ok = saveWallpaper(context, asset, name)
+            saving = false
+            menuOpen = false
+            Toast.makeText(
+                context,
+                if (ok) "已保存到相册 Pictures/Smartisan IconPack" else "保存失败",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    val askPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val target = pending
+        pending = null
+        if (granted && target != null) {
+            startSave(target.first, target.second)
+        } else {
+            saving = false
+            menuOpen = false
+            if (!granted) Toast.makeText(context, "需要存储权限才能保存", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            val item = Wallpapers[page]
+            val bitmap = rememberWallpaper(item.asset, 1440)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                        onLongClick = { menuOpen = true },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                bitmap?.let {
+                    Image(
+                        bitmap = it,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Label(
+                "${pager.currentPage + 1} / ${Wallpapers.size} · 长按下载",
+                color = Color.White.copy(alpha = 0.55f),
+                size = 12.sp,
+            )
+        }
+        if (menuOpen) {
+            DownloadDialog(
+                backdrop = backdrop,
+                name = wallpaper.name,
+                saving = saving,
+                onDismiss = { menuOpen = false },
+                onConfirm = {
+                    if (saving) return@DownloadDialog
+                    val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    if (legacy) {
+                        pending = wallpaper.asset to wallpaper.name
+                        askPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        startSave(wallpaper.asset, wallpaper.name)
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadDialog(
+    backdrop: Backdrop,
+    name: String,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = LocalAppColors.current
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Black.copy(alpha = 0.35f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -284,16 +413,78 @@ fun WallpaperPreview(index: Int, onDismiss: () -> Unit) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        bitmap?.let {
-            Image(
-                bitmap = it,
-                contentDescription = wallpaper.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+        GlassPanel(
+            backdrop = backdrop,
+            modifier = Modifier
+                .padding(horizontal = 40.dp)
+                .widthIn(max = 320.dp),
+            cornerRadius = 34.dp,
+            onClick = {},
+        ) {
+            Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp)) {
+                Label("下载壁纸", color = colors.text, size = 18.sp, weight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Label(
+                    "$name · 保存到相册",
+                    color = colors.text.copy(alpha = 0.6f),
+                    size = 13.sp,
+                )
+                Spacer(Modifier.height(20.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(colors.accent)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onConfirm,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Label(
+                        if (saving) "保存中…" else "下载",
+                        color = Color.White,
+                        size = 15.sp,
+                        weight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                }
+            }
         }
     }
 }
+
+private suspend fun saveWallpaper(context: Context, asset: String, name: String): Boolean =
+    withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val pending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (pending) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Smartisan IconPack")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return@withContext false
+        val written = runCatching {
+            context.assets.open("wallpapers/$asset").use { input ->
+                resolver.openOutputStream(uri)?.use { output -> input.copyTo(output) }
+            } != null
+        }.getOrDefault(false)
+        if (!written) {
+            resolver.delete(uri, null, null)
+            return@withContext false
+        }
+        if (pending) {
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } else {
+            MediaScannerConnection.scanFile(context, arrayOf("$name.jpg"), arrayOf("image/jpeg"), null)
+        }
+        true
+    }
 
 private fun decodeWallpaperBitmap(context: Context, asset: String, reqWidth: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

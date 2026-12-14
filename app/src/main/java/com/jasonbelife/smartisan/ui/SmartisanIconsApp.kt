@@ -332,6 +332,7 @@ fun SmartisanIconsApp(
             exit = fadeOut(tween(90, easing = LinearEasing)),
         ) {
             WallpaperPreview(
+                backdrop = backdrop,
                 index = shownWallpaper,
                 onDismiss = { openedWallpaper = null },
             )
