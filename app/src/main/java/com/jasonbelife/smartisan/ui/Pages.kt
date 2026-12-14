@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -303,14 +305,17 @@ fun AboutScreen(
         }.getOrNull().orEmpty()
     }
 
+    // Like 适配, the page runs to the top edge: the inset is leading scroll content, so the
+    // cards scroll beneath the status bar instead of being cut off at it.
+    val listTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+
     Column(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
     ) {
-        Spacer(Modifier.height(64.dp))
+        Spacer(Modifier.height(listTop))
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

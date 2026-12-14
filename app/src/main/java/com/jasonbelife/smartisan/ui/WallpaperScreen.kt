@@ -23,15 +23,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -121,19 +124,21 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
     val density = LocalDensity.current
     val gap = 10.dp
     val hintSpace = 44.dp
+    // The grid reaches the top of the screen so tiles slide under the status bar like on
+    // 适配; the inset becomes scroll padding inside the list instead of a hard clip.
+    val listTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp
 
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 78.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 78.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         // Two tiles per row. The cell ratio comes from the visible height so the first screen
         // shows a 2x2 block; the rest of the collection is reached by scrolling.
         val cardW = (maxWidth - gap) / 2
-        val cardH = (maxHeight - hintSpace - gap) / 2
+        val cardH = (maxHeight - listTop - hintSpace - gap) / 2
         val ratio = cardW / cardH
         val decodeWidth = with(density) { cardW.toPx() }.toInt()
 
@@ -143,6 +148,7 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
+                contentPadding = PaddingValues(top = listTop, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
@@ -184,7 +190,7 @@ fun WallpaperGallery(onOpen: (Int) -> Unit) {
             }
         }
         if (meterOn) {
-            FrameMeter(Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+            FrameMeter(Modifier.align(Alignment.TopCenter).padding(top = listTop + 6.dp))
         }
     }
 }
