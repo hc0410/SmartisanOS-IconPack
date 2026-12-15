@@ -17,7 +17,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,22 +51,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -336,29 +348,23 @@ fun WallpaperPreview(backdrop: Backdrop, index: Int, onDismiss: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+        val zoom = remember { mutableStateMapOf<Int, Float>() }
+        val currentScale = zoom[pager.currentPage] ?: 1f
+        HorizontalPager(
+            state = pager,
+            userScrollEnabled = currentScale <= 1.02f,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
             val item = Wallpapers[page]
             val bitmap = rememberWallpaper(item.asset, 1440)
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                        onLongClick = { menuOpen = true },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                bitmap?.let {
-                    Image(
-                        bitmap = it,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+            ZoomablePage(
+                bitmap = bitmap,
+                name = item.name,
+                scale = zoom[page] ?: 1f,
+                onScaleChange = { zoom[page] = it },
+                onSingleTap = onDismiss,
+                onLongPress = { menuOpen = true },
+            )
         }
         Box(
             Modifier
@@ -369,7 +375,11 @@ fun WallpaperPreview(backdrop: Backdrop, index: Int, onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Label(
-                "${pager.currentPage + 1} / ${Wallpapers.size} · 长按下载",
+                if (currentScale > 1.02f) {
+                    "${pager.currentPage + 1} / ${Wallpapers.size} · 拖动查看 · 双击还原"
+                } else {
+                    "${pager.currentPage + 1} / ${Wallpapers.size} · 双击放大 · 双指缩放 · 长按下载"
+                },
                 color = Color.White.copy(alpha = 0.55f),
                 size = 12.sp,
             )
@@ -394,6 +404,107 @@ fun WallpaperPreview(backdrop: Backdrop, index: Int, onDismiss: () -> Unit) {
                         startSave(wallpaper.asset, wallpaper.name)
                     }
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoomablePage(
+    bitmap: ImageBitmap?,
+    name: String,
+    scale: Float,
+    onScaleChange: (Float) -> Unit,
+    onSingleTap: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val liveScale = rememberUpdatedState(scale)
+    val zoomed = scale > 1.02f
+
+    // graphicsLayer scales around the frame centre, so the visible pan is the centre-to-point
+    // delta times (scale - 1); clamp keeps the image edge from pulling past the screen.
+    fun anchored(next: Float, at: Offset): Offset {
+        if (next <= 1.02f) return Offset.Zero
+        val maxX = bounds.width * (next - 1f) / 2f
+        val maxY = bounds.height * (next - 1f) / 2f
+        return Offset(at.x.coerceIn(-maxX, maxX), at.y.coerceIn(-maxY, maxY))
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { bounds = it }
+            .pointerInput(zoomed) {
+                detectTapGestures(
+                    onTap = {
+                        if (zoomed) {
+                            onScaleChange(1f)
+                            offset = Offset.Zero
+                        } else {
+                            onSingleTap()
+                        }
+                    },
+                    onDoubleTap = { point ->
+                        if (zoomed) {
+                            onScaleChange(1f)
+                            offset = Offset.Zero
+                        } else {
+                            val target = 2.5f
+                            offset = anchored(
+                                target,
+                                Offset(
+                                    (bounds.width / 2f - point.x) * (target - 1f),
+                                    (bounds.height / 2f - point.y) * (target - 1f),
+                                ),
+                            )
+                            onScaleChange(target)
+                        }
+                    },
+                    onLongPress = { onLongPress() },
+                )
+            }
+            .pointerInput(scale) {
+                if (!zoomed) return@pointerInput
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    offset = anchored(liveScale.value, offset + drag)
+                }
+            }
+            .pointerInput(Unit) {
+                // Only a second finger claims the gesture: a lone drag has to stay with the pager.
+                awaitEachGesture {
+                    awaitFirstDown()
+                    var held = true
+                    while (held) {
+                        val event = awaitPointerEvent()
+                        held = event.changes.any { it.pressed }
+                        if (event.changes.count { it.pressed } < 2) continue
+                        val zoom = event.calculateZoom()
+                        if (zoom == 1f) continue
+                        event.changes.forEach { it.consume() }
+                        val next = (liveScale.value * zoom).coerceIn(1f, 4f)
+                        offset = anchored(next, offset + event.calculatePan())
+                        onScaleChange(next)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
             )
         }
     }
