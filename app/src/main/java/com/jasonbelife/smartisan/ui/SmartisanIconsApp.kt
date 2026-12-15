@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -124,6 +125,8 @@ fun SmartisanIconsApp(
     var page by remember { mutableStateOf(startPage) }
     var query by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
+    var iconQuery by remember { mutableStateOf("") }
+    var iconSearchExpanded by remember { mutableStateOf(false) }
     val requestable = rememberRequestableApps()
     val selectedApps = remember { mutableStateListOf<String>() }
 
@@ -265,6 +268,37 @@ fun SmartisanIconsApp(
             }
         }
         AnimatedVisibility(
+            visible = page == Page.Icons,
+            enter = fadeIn(tween(180, easing = LinearEasing)),
+            exit = fadeOut(tween(90, easing = LinearEasing)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // Outside the layerBackdrop subtree, like every other glass surface here.
+            IconSearchResults(
+                backdrop = backdrop,
+                query = iconQuery,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(top = 74.dp, start = 20.dp, end = 20.dp, bottom = 84.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = page == Page.Icons,
+            enter = fadeIn(tween(180, easing = LinearEasing)),
+            exit = fadeOut(tween(90, easing = LinearEasing)),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            SearchBar(
+                backdrop = backdrop,
+                query = iconQuery,
+                onQueryChange = { iconQuery = it },
+                expanded = iconSearchExpanded,
+                onExpandedChange = { iconSearchExpanded = it },
+            )
+        }
+        AnimatedVisibility(
             visible = page == Page.About,
             enter = fadeIn(tween(180, easing = LinearEasing)),
             exit = fadeOut(tween(90, easing = LinearEasing)),
@@ -321,6 +355,8 @@ fun SmartisanIconsApp(
             onSelected = {
                 query = ""
                 searchExpanded = false
+                iconQuery = ""
+                iconSearchExpanded = false
                 openedWallpaper = null
                 page = it
             },
