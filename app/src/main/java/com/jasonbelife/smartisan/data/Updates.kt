@@ -20,23 +20,24 @@ import java.net.HttpURLConnection
 import kotlin.coroutines.coroutineContext
 import java.net.URL
 
-// Gitee is the primary source: mainland networks reach it directly, while
-// GitHub release downloads frequently stall or fail outright there.
+// Primary source is GitHub; Gitee stays as the domestic fallback because
+// GitHub release downloads frequently stall or fail outright in mainland networks.
 private const val GITEE = "https://gitee.com/jasonbelife/SmartisanOS-IconPack"
-// Mirror; also the only source carrying an asset size, which the Gitee API omits.
+// Also the only source carrying an asset size, which the Gitee API omits.
 private const val GITHUB_REPO = "hc0410/SmartisanOS-IconPack"
 private const val USER_AGENT = "SmartisanIconPack"
 
 // api.github.com and release downloads are frequently unreachable from
-// mainland-China networks, so every request walks a list of routes: Gitee
-// first, then the GitHub acceleration proxies, then GitHub direct.
+// mainland-China networks, so every request walks a list of routes: GitHub
+// direct, then the GitHub acceleration proxies, then Gitee.
 // The APK signature check by the system installer is the real guarantee that a
 // proxied download is intact.
+// 2026-12-16 起 GitHub release 是发布源（Gitee 有 100 MB 附件上限），Gitee 退为国内兜底。
 private val API_URLS = listOf(
-    "https://gitee.com/api/v5/repos/jasonbelife/SmartisanOS-IconPack/releases/latest",
     "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
-    "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
     "https://ghfast.top/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
+    "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
+    "https://gitee.com/api/v5/repos/jasonbelife/SmartisanOS-IconPack/releases/latest",
 )
 // Measured 2026-12-13: direct ~12KB/s, gh-proxy ~6KB/s, ghfast ~374KB/s from the
 // dev machine, and direct is often blocked outright on mainland networks, so the
