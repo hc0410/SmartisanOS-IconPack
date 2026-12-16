@@ -1997,3 +1997,4 @@ iconbf753323	未成年人模式
 iconf38c6d18	笔记
 icon64fbe414	夸克网盘
 icon8879ef25	股市
+icon2d743668	AI 拍一拍
