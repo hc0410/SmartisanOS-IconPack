@@ -21,8 +21,8 @@ import kotlin.coroutines.coroutineContext
 import java.net.URL
 
 // Primary source is the author's own OSS-backed download site: it is reachable
-// from mainland networks without a proxy and carries no size limit, which both
-// GitHub and Gitee fail at.
+// from mainland networks without a proxy and carries no size limit, which GitHub
+// fails at.
 private const val SITE = "https://smartisan.huangcheng.site"
 private const val GITHUB_REPO = "hc0410/SmartisanOS-IconPack"
 private const val USER_AGENT = "SmartisanIconPack"
@@ -35,7 +35,6 @@ private val API_URLS = listOf(
     "$SITE/latest.json",
     "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
     "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
-    "https://gitee.com/api/v5/repos/jasonbelife/SmartisanOS-IconPack/releases/latest",
 )
 private val DOWNLOAD_PREFIXES = listOf(
     "",
@@ -114,8 +113,8 @@ suspend fun downloadUpdate(
     onProgress: (Float) -> Unit,
 ): File? = withContext(Dispatchers.IO) {
     val dest = File(context.cacheDir, "update.apk")
-    // The GitHub accelerators only understand github.com URLs; the OSS and Gitee
-    // links are already served from domestic CDNs and must be fetched as-is.
+    // The GitHub accelerators only understand github.com URLs; the OSS link is
+    // already served from a domestic CDN and must be fetched as-is.
     val prefixes = if (url.contains("github.com")) DOWNLOAD_PREFIXES else listOf("")
     for (prefix in prefixes) {
         coroutineContext.ensureActive()
@@ -150,8 +149,8 @@ private suspend fun downloadOnce(dest: File, url: String, onProgress: (Float) ->
                     coroutineContext.ensureActive()
                     if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
                 }
-                // Gitee does not report an asset size in its release JSON, so the
-                // served Content-Length is the only completeness signal on that route.
+                // A truncated transfer is caught here even when the release JSON
+                // reports a size, since the served length is the ground truth.
                 if (total > 0 && done != total) return false
             }
         }
