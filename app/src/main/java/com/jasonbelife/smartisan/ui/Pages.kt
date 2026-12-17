@@ -321,7 +321,9 @@ fun AboutScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.drawable.iconbb541585),
+                // R.drawable.iconbb541585 is the 适配 row for the pack itself and is
+                // rewritten by tools/import_icons.py, so the brand mark stays separate.
+                painter = painterResource(R.drawable.about_logo),
                 contentDescription = null,
                 modifier = Modifier.size(78.dp),
             )
