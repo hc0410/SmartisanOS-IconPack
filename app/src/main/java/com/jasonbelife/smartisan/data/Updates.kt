@@ -20,30 +20,24 @@ import java.net.HttpURLConnection
 import kotlin.coroutines.coroutineContext
 import java.net.URL
 
-// Primary source is GitHub; Gitee stays as the domestic fallback because
-// GitHub release downloads frequently stall or fail outright in mainland networks.
-private const val GITEE = "https://gitee.com/jasonbelife/SmartisanOS-IconPack"
-// Also the only source carrying an asset size, which the Gitee API omits.
+// Primary source is the author's own OSS-backed download site: it is reachable
+// from mainland networks without a proxy and carries no size limit, which both
+// GitHub and Gitee fail at.
+private const val SITE = "https://smartisan.huangcheng.site"
 private const val GITHUB_REPO = "hc0410/SmartisanOS-IconPack"
 private const val USER_AGENT = "SmartisanIconPack"
 
-// api.github.com and release downloads are frequently unreachable from
-// mainland-China networks, so every request walks a list of routes: GitHub
-// direct, then the GitHub acceleration proxies, then Gitee.
-// The APK signature check by the system installer is the real guarantee that a
-// proxied download is intact.
-// 2026-12-16 起 GitHub release 是发布源（Gitee 有 100 MB 附件上限），Gitee 退为国内兜底。
+// latest.json deliberately mimics GitHub's release JSON so one parser serves
+// every route. The APK signature check by the system installer is the real
+// guarantee that a proxied download is intact.
+// 2026-12-17 起 OSS 为发布源；ghfast.top 当天实测已完全解析不出来，从链路里去掉。
 private val API_URLS = listOf(
+    "$SITE/latest.json",
     "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
-    "https://ghfast.top/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
     "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
     "https://gitee.com/api/v5/repos/jasonbelife/SmartisanOS-IconPack/releases/latest",
 )
-// Measured 2026-12-13: direct ~12KB/s, gh-proxy ~6KB/s, ghfast ~374KB/s from the
-// dev machine, and direct is often blocked outright on mainland networks, so the
-// fastest accelerator leads; the size check still guards every route.
 private val DOWNLOAD_PREFIXES = listOf(
-    "https://ghfast.top/",
     "",
     "https://gh-proxy.com/",
 )
@@ -120,9 +114,9 @@ suspend fun downloadUpdate(
     onProgress: (Float) -> Unit,
 ): File? = withContext(Dispatchers.IO) {
     val dest = File(context.cacheDir, "update.apk")
-    // The GitHub accelerators only understand github.com URLs; a Gitee link is
-    // already served from a domestic CDN and must be fetched as-is.
-    val prefixes = if (url.startsWith(GITEE)) listOf("") else DOWNLOAD_PREFIXES
+    // The GitHub accelerators only understand github.com URLs; the OSS and Gitee
+    // links are already served from domestic CDNs and must be fetched as-is.
+    val prefixes = if (url.contains("github.com")) DOWNLOAD_PREFIXES else listOf("")
     for (prefix in prefixes) {
         coroutineContext.ensureActive()
         onProgress(0f)
