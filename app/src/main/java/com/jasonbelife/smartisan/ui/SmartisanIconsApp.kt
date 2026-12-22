@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.LinearEasing
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,6 +64,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -428,8 +431,7 @@ private fun GlassTabs(
     val pillBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val press = remember { Animatable(0f) }
-    val pressSpec = remember { spring<Float>(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f) }
+    val density = LocalDensity.current
     var pressPos by remember { mutableStateOf(Offset.Zero) }
     val barTint =
         if (colors.dark) Color(0xFF121212).copy(alpha = 0.4f)
@@ -446,22 +448,33 @@ private fun GlassTabs(
     val boxHeight = 64.dp
     val last = Page.entries.lastIndex
     val startIndex = Page.entries.indexOf(current)
-    var pos by remember { mutableFloatStateOf(startIndex.toFloat()) }
     var target by remember { mutableIntStateOf(startIndex) }
     var settleTick by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf(false) }
-    var stretch by remember { mutableFloatStateOf(0f) }
-    var direction by remember { mutableFloatStateOf(1f) }
-    var settleJob by remember { mutableStateOf<Job?>(null) }
+
+    val dampedDrag = remember(scope) {
+        DampedDragAnimation(
+            animationScope = scope,
+            initialValue = startIndex.toFloat(),
+            valueRange = 0f..last.toFloat(),
+            visibilityThreshold = 0.001f,
+            initialScale = 1f,
+            pressedScale = 78f / 56f,
+        )
+    }
+    // Whole-bar parallax: the bar leans up to 4dp toward the drag, eased, then springs home.
+    val offsetAnimation = remember { Animatable(0f) }
+    val barWidthPx = with(density) { barWidth.toPx() }
+    val panelOffset by remember(density, barWidthPx) {
+        derivedStateOf {
+            val fraction = (offsetAnimation.value / barWidthPx).coerceIn(-1f, 1f)
+            with(density) { 4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction)) }
+        }
+    }
 
     // The page only changes once the pill has arrived, so the crossfade never competes with its travel.
     LaunchedEffect(target, settleTick) {
-        settleJob = currentCoroutineContext().job
-        animate(
-            initialValue = pos,
-            targetValue = target.toFloat(),
-            animationSpec = spring(dampingRatio = 0.85f, stiffness = 900f),
-        ) { value, _ -> pos = value }
+        snapshotFlow { dampedDrag.value }.first { abs(it - target) < 0.02f }
         if (!dragging) onSelected(Page.entries[target])
     }
     // Pages opened from elsewhere in the app (home shortcuts) must carry the pill along.
@@ -470,38 +483,7 @@ private fun GlassTabs(
         if (index != target) {
             target = index
             settleTick++
-        }
-    }
-    // Per-frame values are written to state read only in draw lambdas, so nothing recomposes.
-    // While everything is at rest the loop parks on a snapshotFlow instead of withFrameNanos:
-    // a parked frame loop still posts a Choreographer callback every vsync and keeps the
-    // render pipeline awake at display rate on every page.
-    LaunchedEffect(Unit) {
-        var previous = pos
-        var previousTime = withFrameNanos { it }
-        while (true) {
-            if (!dragging && pos == target.toFloat() && stretch == 0f && press.value == 0f) {
-                snapshotFlow {
-                    dragging || pos != target.toFloat() || stretch > 0f || press.value > 0f
-                }.first { it }
-                previous = pos
-                previousTime = withFrameNanos { it }
-                continue
-            }
-            withFrameNanos { now ->
-                val dt = ((now - previousTime) / 1_000_000_000f).coerceAtLeast(1e-4f)
-                val velocity = (pos - previous) / dt
-                val wanted = max(abs(pos - target) * 0.45f, abs(velocity) / 6f).coerceIn(0f, 0.2f)
-                val next = stretch + (wanted - stretch) * min(1f, dt * 22f)
-                stretch = if (abs(wanted - next) < 0.0005f) wanted else next
-                if (abs(velocity) > 0.15f) {
-                    direction = sign(velocity)
-                } else if (dragging && pos != target.toFloat()) {
-                    direction = sign(pos - target)
-                }
-                previous = pos
-                previousTime = now
-            }
+            dampedDrag.animateToValue(index.toFloat())
         }
     }
 
@@ -511,70 +493,62 @@ private fun GlassTabs(
             .padding(bottom = 16.dp)
             .size(barWidth, boxHeight)
             .graphicsLayer {
-                val scale = 1f + 16.dp.toPx() / size.width * press.value
+                translationX = panelOffset
+                val scale = 1f + 16.dp.toPx() / size.width * dampedDrag.pressProgress
                 scaleX = scale
                 scaleY = scale
             }
             .pointerInput(Unit) {
-                    val span = slot.toPx()
-                    val slop = viewConfiguration.touchSlop
-                    var dragBase = 0f
-                    var hapticIndex = 0
-                    fun settle() {
-                        settleTick++
+                val span = slot.toPx()
+                val slop = viewConfiguration.touchSlop
+                var dragBase = 0f
+                var hapticIndex = 0
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pressPos = down.position
+                    dampedDrag.press()
+                    var lastX = down.position.x
+                    var travelled = 0f
+                    var moving = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        pressPos = change.position
+                        val movedX = change.position.x - down.position.x
+                        val movedY = change.position.y - down.position.y
+                        if (!moving) {
+                            if (abs(movedX) < slop || abs(movedX) < abs(movedY) * 1.5f) continue
+                            moving = true
+                            dragging = true
+                            dragBase = dampedDrag.value
+                            hapticIndex = round(dragBase).toInt()
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        }
+                        // Counted from the touch-down, so the pill never waits for the slop distance.
+                        val dx = change.position.x - lastX
+                        travelled += dx
+                        lastX = change.position.x
+                        change.consume()
+                        dampedDrag.updateValue((dragBase + travelled / span).coerceIn(0f, last.toFloat()))
+                        scope.launch { offsetAnimation.snapTo(offsetAnimation.value + dx) }
+                        val slotIndex = round(dampedDrag.value).toInt()
+                        if (slotIndex != hapticIndex) {
+                            hapticIndex = slotIndex
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        }
                     }
-                    fun end() {
-                        target = round(pos).toInt().coerceIn(0, last)
+                    if (moving) {
+                        target = round(dampedDrag.value).toInt().coerceIn(0, last)
                         dragging = false
-                        settle()
-                    }
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        pressPos = down.position
-                        scope.launch { press.animateTo(1f, pressSpec) }
-                        var lastX = down.position.x
-                        var travelled = 0f
-                        var moving = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (moving) end()
-                                break
-                            }
-                            pressPos = change.position
-                            val movedX = change.position.x - down.position.x
-                            val movedY = change.position.y - down.position.y
-                            if (!moving) {
-                                if (abs(movedX) < slop || abs(movedX) < abs(movedY) * 1.5f) continue
-                                moving = true
-                                dragging = true
-                                settleJob?.cancel()
-                                dragBase = pos
-                                hapticIndex = round(dragBase).toInt()
-                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            }
-                            // Counted from the touch-down, so the pill never waits for the slop distance.
-                            travelled += change.position.x - lastX
-                            lastX = change.position.x
-                            change.consume()
-                            pos = (dragBase + travelled / span).coerceIn(0f, last.toFloat())
-                            val slotIndex = round(pos).toInt()
-                            if (slotIndex != hapticIndex) {
-                                hapticIndex = slotIndex
-                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            }
-                        }
-                        if (moving && dragging) {
-                            dragging = false
-                            pos = target.toFloat()
-                            settle()
-                        }
-                        scope.launch {
-                            press.animateTo(0f, pressSpec)
-                        }
+                        settleTick++
+                        dampedDrag.animateToValue(target.toFloat())
+                        scope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+                    } else {
+                        dampedDrag.release()
                     }
                 }
+            }
         ) {
             Box(
                 Modifier
@@ -599,7 +573,7 @@ private fun GlassTabs(
                     .size(barWidth, barHeight)
                     .clip(RoundedCornerShape(barHeight / 2))
             ) {
-                val p = press.value
+                val p = dampedDrag.pressProgress
                 if (p > 0.002f) {
                     drawRect(Color.White.copy(alpha = 0.08f * p), blendMode = BlendMode.Plus)
                     val center = Offset(pressPos.x, pressPos.y - (boxHeight - barHeight).toPx())
@@ -636,13 +610,14 @@ private fun GlassTabs(
                             ) {
                                 target = i
                                 settleTick++
+                                dampedDrag.animateToValue(i.toFloat())
                             }
                             .semantics {
                                 role = Role.Tab
                                 selected = active
                                 contentDescription = item.label
                             }
-                            .graphicsLayer { alpha = 1f - 0.45f * abs(pos - i).coerceIn(0f, 1f) },
+                            .graphicsLayer { alpha = 1f - 0.45f * abs(dampedDrag.value - i).coerceIn(0f, 1f) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box {
@@ -683,6 +658,18 @@ private fun GlassTabs(
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
                     .size(barWidth, barHeight)
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(barHeight / 2) },
+                        effects = {
+                            val p = dampedDrag.pressProgress
+                            vibrancy()
+                            blur(8.dp.toPx())
+                            lens(24.dp.toPx() * p, 24.dp.toPx() * p)
+                        },
+                        highlight = { Highlight.Default.copy(alpha = dampedDrag.pressProgress) },
+                        onDrawSurface = { drawRect(barTint) },
+                    )
                     .padding(start = inset, end = inset, top = 4.dp, bottom = 4.dp)
                     .graphicsLayer(colorFilter = ColorFilter.tint(accent))
             ) {
@@ -714,30 +701,25 @@ private fun GlassTabs(
                         backdrop = pillBackdrop,
                         shape = { RoundedCornerShape(pillHeight / 2) },
                         effects = {
-                            val p = press.value
+                            val p = dampedDrag.pressProgress
                             lens(10.dp.toPx() * p, 14.dp.toPx() * p, chromaticAberration = true)
                         },
-                        highlight = { Highlight.Default.copy(alpha = press.value) },
-                        shadow = { Shadow(alpha = press.value) },
-                        innerShadow = { InnerShadow(radius = 8.dp * press.value, alpha = press.value) },
-                        // Travel and stretch live in layerBlock: the library inverts it
-                        // when sampling the backdrop, keeping the refraction aligned.
+                        highlight = { Highlight.Default.copy(alpha = dampedDrag.pressProgress) },
+                        shadow = { Shadow(alpha = dampedDrag.pressProgress) },
+                        innerShadow = { InnerShadow(radius = 8.dp * dampedDrag.pressProgress, alpha = dampedDrag.pressProgress) },
+                        // Travel and the velocity squash live in layerBlock: the library inverts
+                        // it when sampling the backdrop, keeping the refraction aligned.
                         layerBlock = {
-                            translationX = inset.toPx() + slot.toPx() * pos - (size.width - slot.toPx()) / 2f
+                            translationX = inset.toPx() + slot.toPx() * dampedDrag.value - (size.width - slot.toPx()) / 2f
                             translationY = (boxHeight - barHeight + (barHeight - pillHeight) / 2).toPx()
-                            val dir = direction
-                            val left = (pos % 1f) * slot.toPx()
-                            val room = if (dir >= 0f) slot.toPx() - left else left
-                            val amount = min(stretch, room / size.width)
-                            val t = min(1f, stretch / 0.12f)
-                            val p = press.value
-                            scaleX = (1f + amount) * (1f + 0.12f * t)
-                            // CoolApk-like blob: the pill bulges vertically while dragged
-                            // and keeps a slight swell while held.
-                            scaleY = (1f + 0.3f * t) * (1f + 0.1f * p)
+                            scaleX = dampedDrag.scaleX
+                            scaleY = dampedDrag.scaleY
+                            val v = dampedDrag.velocity / 10f
+                            scaleX /= 1f - (v * 0.75f).coerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (v * 0.25f).coerceIn(-0.2f, 0.2f)
                         },
                         onDrawSurface = {
-                            val p = press.value
+                            val p = dampedDrag.pressProgress
                             drawRect(
                                 if (colors.dark) Color.White.copy(alpha = 0.1f)
                                 else Color.Black.copy(alpha = 0.1f),
