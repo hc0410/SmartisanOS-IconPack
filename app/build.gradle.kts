@@ -11,8 +11,8 @@ android {
         applicationId = "com.jasonbelife.smartisan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 79
-        versionName = "2.59"
+        versionCode = 80
+        versionName = "2.60"
     }
 
     buildTypes {

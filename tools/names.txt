@@ -1998,3 +1998,4 @@ iconf38c6d18	笔记
 icon64fbe414	夸克网盘
 icon8879ef25	股市
 icon2d743668	AI 拍一拍
+icon7219f468	枳生天气

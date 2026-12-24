@@ -2,6 +2,7 @@
 <resources>
     <color name="background">#FF0B1230</color>
     <color name="ic_launcher_background">#FFA81E22</color>
+    <color name="ic_launcher_bg">#FFD8000F</color>
 
     <style name="Theme.SmartisanIcons" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>

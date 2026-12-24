@@ -2949,3 +2949,5 @@ com.coloros.digitalwellbeing	com.coloros.minorsmode.ui.LauncherActivity	iconbf75
 com.oplus.aipaper	com.oplus.aipaper.feature.home.activity.AINoteHomeActivity	iconf38c6d18
 com.tick.service	com.heytap.stock.home.splash.SplashActivity	icon8879ef25
 com.coloros.ocrscanner	com.oplus.scanner.ui.main.CameraActivity	icon2d743668
+com.vivo.vtouch	com.wibo.bigbang.ocr.ui.SplashActivity	icon2d743668
+com.zhisheng.weather	com.zhisheng.weather.IconLight	icon7219f468
