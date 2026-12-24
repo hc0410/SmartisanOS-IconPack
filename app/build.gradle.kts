@@ -11,8 +11,8 @@ android {
         applicationId = "com.jasonbelife.smartisan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 81
-        versionName = "2.61"
+        versionCode = 82
+        versionName = "2.62"
     }
 
     buildTypes {
@@ -33,6 +33,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.compose.ui:ui:1.11.4")
     implementation("androidx.compose.foundation:foundation:1.11.4")

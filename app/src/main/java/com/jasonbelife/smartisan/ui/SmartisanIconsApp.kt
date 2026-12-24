@@ -94,7 +94,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -154,11 +153,6 @@ fun SmartisanIconsApp(
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var saveJob by remember { mutableStateOf<Job?>(null) }
     var hasNewVersion by remember { mutableStateOf(false) }
-    var splashDone by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(2000)
-        splashDone = true
-    }
     LaunchedEffect(Unit) {
         val info = fetchLatestRelease()
         if (info != null && isNewerVersion(info.version, versionName)) hasNewVersion = true
@@ -395,24 +389,6 @@ fun SmartisanIconsApp(
         }
         if (updateMinimized) {
             updateState?.let { state -> UpdateMiniPill(backdrop, state, onClick = { updateMinimized = false }) }
-        }
-        AnimatedVisibility(
-            visible = !splashDone,
-            enter = fadeIn(tween(0)),
-            exit = fadeOut(tween(350)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFFA81E22)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_splash_hammer),
-                    contentDescription = null,
-                    modifier = Modifier.size(120.dp),
-                )
-            }
         }
     }
 }
