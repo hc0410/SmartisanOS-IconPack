@@ -198,27 +198,39 @@ private fun RocketView(slot: Int, icons: IntArray, from: State<Offset>, screenH:
         }
     }
     val r = roll
-    val src = from.value
-    if (src == Offset.Zero) return
-    val ms = t.value * (r.riseMs + r.fallMs)
-    // Decelerating climb, accelerating drop: the two eased halves read as one ballistic arc.
-    val u1 = (ms / r.riseMs).coerceIn(0f, 1f)
-    val u2 = ((ms - r.riseMs) / r.fallMs).coerceIn(0f, 1f)
-    val rise = 1f - (1f - u1) * (1f - u1)
-    val fall = u2 * u2
-    val x = r.dx * (u1 * 0.7f + u2 * 0.3f)
-    val y = -r.apexY * rise + r.fallY * fall
-    val scale = if (u2 == 0f) 0.35f + 0.65f * rise else 1f - 0.3f * u2
-    val alpha = if (!started) 0f else if (u2 == 0f) min(1f, u1 * 6f) else 1f - u2
     val half = with(density) { r.sizeDp.dp.toPx() } / 2f
+    val riseMs = r.riseMs
+    val fallMs = r.fallMs
+    val totalMs = (riseMs + fallMs).toFloat()
+    val apexY = r.apexY
+    val fallY = r.fallY
+    val dx = r.dx
+    val tilt = r.tilt
+    // Per-frame math is read inside the offset/graphicsLayer lambdas (layout/draw time),
+    // so a change in t.value / from.value only updates the layer — no per-frame recomposition.
     Box(
         Modifier
-            .offset { IntOffset((src.x + x - half).roundToInt(), (src.y + y - half).roundToInt()) }
+            .offset {
+                val sv = from.value
+                val ms = t.value * totalMs
+                val u1 = (ms / riseMs).coerceIn(0f, 1f)
+                val u2 = ((ms - riseMs) / fallMs).coerceIn(0f, 1f)
+                val rise = 1f - (1f - u1) * (1f - u1)
+                val x = dx * (u1 * 0.7f + u2 * 0.3f)
+                val y = -apexY * rise + fallY * (u2 * u2)
+                IntOffset((sv.x + x - half).roundToInt(), (sv.y + y - half).roundToInt())
+            }
             .graphicsLayer {
-                this.alpha = alpha
+                if (from.value == Offset.Zero) { alpha = 0f; return@graphicsLayer }
+                val ms = t.value * totalMs
+                val u1 = (ms / riseMs).coerceIn(0f, 1f)
+                val u2 = ((ms - riseMs) / fallMs).coerceIn(0f, 1f)
+                val rise = 1f - (1f - u1) * (1f - u1)
+                val scale = if (u2 == 0f) 0.35f + 0.65f * rise else 1f - 0.3f * u2
+                alpha = if (!started) 0f else if (u2 == 0f) min(1f, u1 * 6f) else 1f - u2
                 scaleX = scale
                 scaleY = scale
-                rotationZ = r.tilt * rise
+                rotationZ = tilt * rise
             },
     ) {
         Image(
