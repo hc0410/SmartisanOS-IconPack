@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -20,11 +21,12 @@ fun Label(
     letterSpacing: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     BasicText(
         text,
         modifier,
-        style = TextStyle(color = color, fontSize = size, fontWeight = weight, letterSpacing = letterSpacing),
+        style = TextStyle(color = color, fontSize = size, fontWeight = weight, letterSpacing = letterSpacing, textAlign = textAlign),
         maxLines = maxLines,
         overflow = overflow,
     )
