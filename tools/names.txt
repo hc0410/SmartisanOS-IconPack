@@ -1999,3 +1999,8 @@ icon64fbe414	夸克网盘
 icon8879ef25	股市
 icon2d743668	AI 拍一拍
 icon7219f468	枳生天气
+iconb296204e	Qoder CN
+icon1522ff0c	小倍养基
+icon1de6b633	芙娅之魂
+iconc3442335	三国：冰河时代
+icon3af330e7	MyCadillac

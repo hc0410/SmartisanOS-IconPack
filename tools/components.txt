@@ -2951,3 +2951,8 @@ com.tick.service	com.heytap.stock.home.splash.SplashActivity	icon8879ef25
 com.coloros.ocrscanner	com.oplus.scanner.ui.main.CameraActivity	icon2d743668
 com.vivo.vtouch	com.wibo.bigbang.ocr.ui.SplashActivity	icon2d743668
 com.zhisheng.weather	com.zhisheng.weather.IconLight	icon7219f468
+com.qoder.mobile.cn	com.qoder.mobile.DomesticLaunchActivity	iconb296204e
+com.betasmart.yangji	io.dcloud.PandoraEntry	icon1522ff0c
+com.fuyazhihun.nearme.gamecenter	com.cocos.game.PrivacyPolicyActivity	icon1de6b633
+com.starlight.sg.app.nearme.gamecenter	com.cocos.game.AppActivity	iconc3442335
+com.shanghaigm.android.mycadillac	com.shanghaigm.android.mycadillac.AnimationActivity	icon3af330e7
