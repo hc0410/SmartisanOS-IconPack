@@ -71,6 +71,7 @@ icon7670dcd0	喜马拉雅
 icon8bc3bbd0	相册
 icon2fb2626d	小布指令
 iconfdebe008	语音助手
+icon3f5576d4	小布助手
 icona53d7670	小游戏
 icon6b54a9f4	携程旅行
 iconc090e444	信息
@@ -2004,3 +2005,11 @@ icon1522ff0c	小倍养基
 icon1de6b633	芙娅之魂
 iconc3442335	三国：冰河时代
 icon3af330e7	MyCadillac
+icon6919662c	多点
+icon3a8d8c29	阶跃AI
+icona32ef717	决胜巅峰
+iconc6733a34	海康慧眼
+icon9003efa1	海康互联
+icon684a4050	亿健运动
+icon4a06f77d	异人之下
+icon21c26e79	Smartisan Icon

@@ -349,7 +349,7 @@ com.gionee.gallery	com.gionee.gallery.sb.app.GnGallery	icon8bc3bbd0
 com.motorola.MotGallery2	com.android.gallery3d.app.GalleryActivity	icon8bc3bbd0
 com.sec.android.gallery3d	com.coloros.gallery3d.app.MainActivity	icon8bc3bbd0
 com.coloros.shortcuts	com.coloros.shortcuts.ui.MainActivity	icon2fb2626d
-com.heytap.speechassist	com.heytap.speechassist.launcher.SpeechAssistMainActivity	iconfdebe008
+com.heytap.speechassist	com.heytap.speechassist.launcher.SpeechAssistMainActivity	icon3f5576d4
 com.samsung.android.bixby.agent	com.samsung.android.bixby.assistanthome.AssistantHomeLauncherActivity	iconfdebe008
 com.samsung.android.bixby.agent	com.samsung.android.bixby.assistanthome.AssistantHomeLauncherActivi	iconfdebe008
 com.meizu.voiceassistant	com.meizu.voiceassistant.MainActivity	iconfdebe008
@@ -2956,3 +2956,11 @@ com.betasmart.yangji	io.dcloud.PandoraEntry	icon1522ff0c
 com.fuyazhihun.nearme.gamecenter	com.cocos.game.PrivacyPolicyActivity	icon1de6b633
 com.starlight.sg.app.nearme.gamecenter	com.cocos.game.AppActivity	iconc3442335
 com.shanghaigm.android.mycadillac	com.shanghaigm.android.mycadillac.AnimationActivity	icon3af330e7
+com.wm.dmall	com.wm.dmall.LaunchActivity	icon6919662c
+cn.yuewen.ywapp	cn.yuewen.ywapp.MainActivity	icon3a8d8c29
+com.dfjz.moba.nearme.gamecenter	com.moba.unityplugin.SplashActivity	icona32ef717
+com.hikvision.automobileblack	com.hat.dashcam.MainActivity	iconc6733a34
+com.hikvision.sentinels	com.hikvision.sentinels.start.SplashActivity	icon9003efa1
+com.yjtt.yijianfit	com.yjtt.yijianfit.v3.main.splash.SplashActivity	icon684a4050
+com.tencent.uc	com.tencent.gcloud.msdk.core.policy.MSDKPolicyV2Activity	icon4a06f77d
+com.smartisan.iconhub	com.smartisan.iconhub.MainActivity	icon21c26e79
