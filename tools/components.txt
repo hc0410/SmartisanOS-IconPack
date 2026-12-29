@@ -2964,3 +2964,8 @@ com.hikvision.sentinels	com.hikvision.sentinels.start.SplashActivity	icon9003efa
 com.yjtt.yijianfit	com.yjtt.yijianfit.v3.main.splash.SplashActivity	icon684a4050
 com.tencent.uc	com.tencent.gcloud.msdk.core.policy.MSDKPolicyV2Activity	icon4a06f77d
 com.smartisan.iconhub	com.smartisan.iconhub.MainActivity	icon21c26e79
+tech.xiangzi.painless	tech.xiangzi.painless.MainActivity	icon63281693
+com.hisense.ms.fly2tv	com.hisense.ms.fly2tv.ui.activity.GuideActivity	icon3b657c47
+com.saicmotor.tocapp	com.saicmotor.common.activity.WelcomeActivityDefault	icon9a1045b1
+com.iss.weifangbank	com.sccba.emas.main.activity.SplashActivity	icon15e5de00
+com.inspur.vista.labor	com.inspur.vista.labor.module.splash.activity.SplashActivity	icondc43b7ba
