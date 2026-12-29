@@ -20,21 +20,18 @@ import java.net.HttpURLConnection
 import kotlin.coroutines.coroutineContext
 import java.net.URL
 
-// Primary source is the author's own OSS-backed download site: it is reachable
-// from mainland networks without a proxy and carries no size limit, which GitHub
-// fails at.
-private const val SITE = "https://smartisan.huangcheng.site"
 private const val GITHUB_REPO = "hc0410/SmartisanOS-IconPack"
+private const val PAGES_SITE = "https://hc0410.github.io/SmartisanOS-IconPack"
 private const val USER_AGENT = "SmartisanIconPack"
 
 // latest.json deliberately mimics GitHub's release JSON so one parser serves
 // every route. The APK signature check by the system installer is the real
 // guarantee that a proxied download is intact.
-// 2026-12-17 起 OSS 为发布源；ghfast.top 当天实测已完全解析不出来，从链路里去掉。
+// 2026-12-29 起资源只发 GitHub：OSS 的 latest.json 已停更（停在 3.4），从链路里去掉。
 private val API_URLS = listOf(
-    "$SITE/latest.json",
     "https://api.github.com/repos/$GITHUB_REPO/releases/latest",
     "https://gh-proxy.com/https://api.github.com/repos/$GITHUB_REPO/releases/latest",
+    "$PAGES_SITE/latest.json",
 )
 private val DOWNLOAD_PREFIXES = listOf(
     "",
@@ -113,8 +110,8 @@ suspend fun downloadUpdate(
     onProgress: (Float) -> Unit,
 ): File? = withContext(Dispatchers.IO) {
     val dest = File(context.cacheDir, "update.apk")
-    // The GitHub accelerators only understand github.com URLs; the OSS link is
-    // already served from a domestic CDN and must be fetched as-is.
+    // The GitHub accelerators only understand github.com URLs; other links are
+    // fetched as-is.
     val prefixes = if (url.contains("github.com")) DOWNLOAD_PREFIXES else listOf("")
     for (prefix in prefixes) {
         coroutineContext.ensureActive()
