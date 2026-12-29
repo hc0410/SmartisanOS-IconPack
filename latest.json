@@ -1,0 +1,12 @@
+{
+  "tag_name": "v3.4",
+  "name": "Smartisan IconPack v3.4",
+  "body": "- 新增 8 个图标：多点、阶跃AI、决胜巅峰、海康慧眼、海康互联、亿健运动、异人之下、Smartisan Icon\n- 更新 3 个图标：小布助手（换成独立的新图）、小布记忆、数字心动\n- 图标增至 1922 个，壁纸 39 张不变",
+  "assets": [
+    {
+      "name": "SmartisanOS-IconPack-3.4.apk",
+      "browser_download_url": "https://github.com/hc0410/SmartisanOS-IconPack/releases/download/v3.4/SmartisanOS-IconPack-3.4.apk",
+      "size": 90355887
+    }
+  ]
+}
